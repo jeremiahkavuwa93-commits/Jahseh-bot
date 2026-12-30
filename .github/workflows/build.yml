@@ -19,10 +19,13 @@ jobs:
           rootProject.name = "JahsehBot"
           include ":app"
           EOF
-          cat > build.gradle <<'EOF'
+                    cat > build.gradle <<'EOF'
           buildscript {
               repositories { google(); mavenCentral() }
               dependencies { classpath "com.android.tools.build:gradle:8.5.2" }
+          }
+          allprojects {
+              repositories { google(); mavenCentral() }
           }
           EOF
           cat > app/build.gradle <<'EOF'
