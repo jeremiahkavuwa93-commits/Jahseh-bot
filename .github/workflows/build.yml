@@ -453,6 +453,8 @@ jobs:
               }
           }
           EOF
+                    sed -i 's/GRADLE AI BOT/Gradle Helper/g' app/src/main/AndroidManifest.xml app/src/main/res/values/strings.xml
+          sed -i 's/android:canPerformGestures="true"/android:isAccessibilityTool="true"/' app/src/main/res/xml/accessibility.xml
       - name: Build APK
         run: |
           gradle wrapper --gradle-version 8.7
