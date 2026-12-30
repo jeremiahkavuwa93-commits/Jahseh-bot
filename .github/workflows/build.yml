@@ -15,6 +15,7 @@ jobs:
       - name: Create Android project
         run: |
           mkdir -p app/src/main/java/com/jahseh/bot
+          mkdir -p app/src/main/res/xml
           cat > settings.gradle <<'EOF'
           rootProject.name = "JahsehBot"
           include ":app"
@@ -37,15 +38,32 @@ jobs:
                   applicationId "com.jahseh.bot"
                   minSdk 26
                   targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 3
+                  versionName "1.2"
               }
           }
+          EOF
+          cat > app/src/main/res/xml/accessibility.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:description="@string/app_name"
+              android:notificationTimeout="300" />
+          EOF
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="app_name">GRADLE AI BOT</string></resources>
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <application android:label="GRADLE AI BOT" android:theme="@android:style/Theme.Material.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
@@ -53,16 +71,175 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+                  <service android:name=".OverlayService" android:exported="false" />
+                  <service android:name=".BotAccessibilityService"
+                      android:exported="true"
+                      android:label="GRADLE AI BOT"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility" />
+                  </service>
               </application>
           </manifest>
+          EOF
+          cat > app/src/main/java/com/jahseh/bot/BotAccessibilityService.java <<'EOF'
+          package com.jahseh.bot;
+          import android.accessibilityservice.AccessibilityService;
+          import android.view.accessibility.AccessibilityEvent;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          public class BotAccessibilityService extends AccessibilityService {
+              public static BotAccessibilityService instance;
+              public static String lastText = "Waiting for MT5...";
+              public static String lastPackage = "";
+              @Override protected void onServiceConnected() { instance = this; }
+              @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+                  if (event == null || event.getPackageName() == null) return;
+                  String pkg = event.getPackageName().toString();
+                  if (!pkg.contains("metatrader")) return;
+                  lastPackage = pkg;
+                  AccessibilityNodeInfo root = getRootInActiveWindow();
+                  if (root == null) return;
+                  StringBuilder sb = new StringBuilder();
+                  collect(root, sb);
+                  if (sb.length() > 0) {
+                      String s = sb.toString().trim();
+                      if (s.length() > 500) s = s.substring(0, 500);
+                      lastText = s;
+                  }
+              }
+              void collect(AccessibilityNodeInfo node, StringBuilder sb) {
+                  if (node == null || sb.length() > 600) return;
+                  CharSequence t = node.getText();
+                  if (t != null && t.length() > 0) sb.append(t).append(" | ");
+                  CharSequence d = node.getContentDescription();
+                  if (d != null && d.length() > 0) sb.append(d).append(" | ");
+                  for (int i = 0; i < node.getChildCount(); i++) collect(node.getChild(i), sb);
+              }
+              @Override public void onInterrupt() { }
+          }
+          EOF
+          cat > app/src/main/java/com/jahseh/bot/OverlayService.java <<'EOF'
+          package com.jahseh.bot;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.PixelFormat;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          public class OverlayService extends Service {
+              WindowManager wm;
+              TextView bubble;
+              LinearLayout panel;
+              TextView info;
+              Handler handler = new Handler();
+              boolean running = false;
+              @Override public IBinder onBind(Intent intent) { return null; }
+              @Override public void onCreate() {
+                  super.onCreate();
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  bubble = new TextView(this);
+                  bubble.setText("🤖");
+                  bubble.setTextSize(34);
+                  bubble.setGravity(Gravity.CENTER);
+                  bubble.setBackgroundColor(Color.parseColor("#1565FF"));
+                  WindowManager.LayoutParams bp = new WindowManager.LayoutParams(170, 170,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT);
+                  bp.gravity = Gravity.TOP | Gravity.END;
+                  bp.x = 20; bp.y = 300;
+                  bubble.setOnTouchListener(new View.OnTouchListener() {
+                      int startX, startY; float touchX, touchY;
+                      public boolean onTouch(View v, MotionEvent e) {
+                          if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                              startX = bp.x; startY = bp.y;
+                              touchX = e.getRawX(); touchY = e.getRawY();
+                              return true;
+                          }
+                          if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                              bp.x = startX - (int) (e.getRawX() - touchX);
+                              bp.y = startY + (int) (e.getRawY() - touchY);
+                              wm.updateViewLayout(bubble, bp);
+                              return true;
+                          }
+                          if (e.getAction() == MotionEvent.ACTION_UP) {
+                              if (Math.abs(e.getRawX() - touchX) < 20 && Math.abs(e.getRawY() - touchY) < 20) {
+                                  panel.setVisibility(panel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                              }
+                              return true;
+                          }
+                          return false;
+                      }
+                  });
+                  wm.addView(bubble, bp);
+                  panel = new LinearLayout(this);
+                  panel.setOrientation(LinearLayout.VERTICAL);
+                  panel.setPadding(36, 36, 36, 36);
+                  panel.setBackgroundColor(Color.parseColor("#050B1E"));
+                  panel.setVisibility(View.GONE);
+                  TextView title = new TextView(this);
+                  title.setText("GRADLE TRADING AI");
+                  title.setTextColor(Color.WHITE); title.setTextSize(20);
+                  title.setGravity(Gravity.CENTER);
+                  panel.addView(title);
+                  info = new TextView(this);
+                  info.setText("BOT STOPPED\nWaiting for MT5...");
+                  info.setTextColor(Color.LTGRAY); info.setTextSize(13);
+                  info.setPadding(0, 24, 0, 24);
+                  panel.addView(info);
+                  panel.addView(makeButton("START BOT", "#00C853", v -> { running = true; }));
+                  panel.addView(makeButton("STOP BOT", "#FFC400", v -> { running = false; }));
+                  panel.addView(makeButton("CLOSE BOT", "#D50000", v -> stopSelf()));
+                  WindowManager.LayoutParams pp = new WindowManager.LayoutParams(760, WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT);
+                  pp.gravity = Gravity.TOP | Gravity.END;
+                  pp.x = 20; pp.y = 500;
+                  wm.addView(panel, pp);
+                  handler.postDelayed(new Runnable() {
+                      public void run() {
+                          info.setText((running ? "BOT RUNNING" : "BOT STOPPED") + "\n" + BotAccessibilityService.lastText);
+                          handler.postDelayed(this, 1000);
+                      }
+                  }, 1000);
+              }
+              Button makeButton(String s, String color, View.OnClickListener c) {
+                  Button b = new Button(this);
+                  b.setText(s); b.setTextColor(Color.WHITE);
+                  b.setBackgroundColor(Color.parseColor(color));
+                  b.setOnClickListener(c);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 130);
+                  p.setMargins(0, 10, 0, 10); b.setLayoutParams(p);
+                  return b;
+              }
+              @Override public void onDestroy() {
+                  super.onDestroy();
+                  handler.removeCallbacksAndMessages(null);
+                  if (bubble != null) wm.removeView(bubble);
+                  if (panel != null) wm.removeView(panel);
+              }
+          }
           EOF
           cat > app/src/main/java/com/jahseh/bot/MainActivity.java <<'EOF'
           package com.jahseh.bot;
           import android.app.Activity;
           import android.app.AlertDialog;
+          import android.content.Intent;
           import android.graphics.Color;
+          import android.net.Uri;
           import android.os.Bundle;
           import android.os.Handler;
+          import android.provider.Settings;
           import android.text.InputType;
           import android.view.Gravity;
           import android.view.View;
@@ -195,7 +372,9 @@ jobs:
                   Button demo = btn("Demo Account", GREEN, v -> { accountType = "Demo"; showLogin(); });
                   Button live = btn("Live Account", CARD, v -> { accountType = "Live"; showLogin(); });
                   if (accountType.equals("Live")) { demo.setBackgroundColor(CARD); live.setBackgroundColor(YELLOW); live.setTextColor(Color.BLACK); }
-                  input("Server Name", broker.equals("Exness") ? "Exness-MT5Real" : "", false);
+                  String server = "";
+                  if (broker.equals("Exness")) server = accountType.equals("Demo") ? "Exness-MT5Trial" : "Exness-MT5Real";
+                  input("Server Name", server, false);
                   input("Account Login / ID", "", false);
                   input("Trader Password", "", true);
                   label("Password stays on this phone. It is not sent to GitHub.", 13, Color.GRAY, true);
@@ -215,12 +394,27 @@ jobs:
                       btn(m, m.equals("XAU/USD") ? GREEN : CARD, v -> { market = m; showEngine(); });
                   }
               }
+              void startOverlay() {
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(this, "Allow display over other apps, then press START again", Toast.LENGTH_LONG).show();
+                      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                      return;
+                  }
+                  startService(new Intent(this, OverlayService.class));
+                  Intent mt5 = getPackageManager().getLaunchIntentForPackage("net.metaquotes.metatrader5");
+                  if (mt5 != null) startActivity(mt5);
+                  else Toast.makeText(this, "MT5 not found, open MT5 manually", Toast.LENGTH_LONG).show();
+              }
               void showEngine() {
                   clear(); root.setBackgroundColor(BG);
                   label("Gradle Trading Engine", 26, Color.WHITE, true);
                   label(broker + "  •  " + accountType + "  •  " + market, 16, Color.LTGRAY, true);
                   TextView status = label("BOT STATUS: STOPPED", 18, Color.WHITE, true);
                   status.setBackgroundColor(RED);
+                  btn("Enable MT5 Control (Accessibility)", BLUE, v -> {
+                      Toast.makeText(this, "Find GRADLE AI BOT and turn it ON", Toast.LENGTH_LONG).show();
+                      startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                  });
                   label("INSTITUTIONAL STRATEGIES (SMC & ICT)", 16, YELLOW, false);
                   String[] strategies = {"Smart Money Concepts (SMC)","Order Block (OB) Trading","Break of Structure (BOS)","Change of Character (CHoCH)","Fair Value Gap (FVG)","Inducement & Liquidity Grab","Supply & Demand Zones","Mitigation Block Strategy","SMT Divergence","ICT Kill Zone Strategy"};
                   for (String s : strategies) toggle(s);
@@ -249,12 +443,12 @@ jobs:
                               } else {
                                   status.setText("BOT STATUS: RUNNING");
                                   status.setBackgroundColor(GREEN);
-                                  Toast.makeText(this, "Bot running on " + market, Toast.LENGTH_LONG).show();
+                                  startOverlay();
                               }
                           }).show();
                   });
                   btn("PAUSE", YELLOW, v -> { status.setText("BOT STATUS: PAUSED"); status.setBackgroundColor(YELLOW); status.setTextColor(Color.BLACK); });
-                  btn("CLOSE", RED, v -> { status.setText("BOT STATUS: STOPPED"); status.setBackgroundColor(RED); status.setTextColor(Color.WHITE); });
+                  btn("CLOSE", RED, v -> { status.setText("BOT STATUS: STOPPED"); status.setBackgroundColor(RED); status.setTextColor(Color.WHITE); stopService(new Intent(this, OverlayService.class)); });
                   btn("Change Market", CARD, v -> showMarkets());
               }
           }
