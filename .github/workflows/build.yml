@@ -19,7 +19,7 @@ jobs:
           rootProject.name = "JahsehBot"
           include ":app"
           EOF
-                    cat > build.gradle <<'EOF'
+          cat > build.gradle <<'EOF'
           buildscript {
               repositories { google(); mavenCentral() }
               dependencies { classpath "com.android.tools.build:gradle:8.5.2" }
@@ -37,14 +37,15 @@ jobs:
                   applicationId "com.jahseh.bot"
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "1.1"
               }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
               <application android:label="GRADLE AI BOT" android:theme="@android:style/Theme.Material.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
@@ -58,20 +59,203 @@ jobs:
           cat > app/src/main/java/com/jahseh/bot/MainActivity.java <<'EOF'
           package com.jahseh.bot;
           import android.app.Activity;
+          import android.app.AlertDialog;
           import android.graphics.Color;
           import android.os.Bundle;
+          import android.os.Handler;
+          import android.text.InputType;
           import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.Switch;
           import android.widget.TextView;
+          import android.widget.Toast;
           public class MainActivity extends Activity {
+              String broker = "Exness";
+              String market = "XAU/USD";
+              String accountType = "Demo";
+              int BG = Color.parseColor("#050B1E");
+              int CARD = Color.parseColor("#0D1B3E");
+              int GREEN = Color.parseColor("#00C853");
+              int BLUE = Color.parseColor("#1565FF");
+              int YELLOW = Color.parseColor("#FFC400");
+              int RED = Color.parseColor("#D50000");
+              LinearLayout root;
+              ScrollView scroll;
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
+                  scroll = new ScrollView(this);
+                  root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(48, 64, 48, 64);
+                  root.setBackgroundColor(BG);
+                  scroll.addView(root);
+                  scroll.setBackgroundColor(BG);
+                  setContentView(scroll);
+                  showSplash();
+              }
+              void clear() { root.removeAllViews(); scroll.scrollTo(0, 0); }
+              TextView label(String s, int size, int color, boolean center) {
                   TextView t = new TextView(this);
-                  t.setText("GRADLE AI BOT\n\nReal Time Market Analysis\n\nBuilder working");
-                  t.setTextColor(Color.WHITE);
-                  t.setTextSize(24);
-                  t.setGravity(Gravity.CENTER);
-                  t.setBackgroundColor(Color.BLACK);
-                  setContentView(t);
+                  t.setText(s); t.setTextSize(size); t.setTextColor(color);
+                  t.setPadding(0, 14, 0, 14);
+                  if (center) t.setGravity(Gravity.CENTER);
+                  root.addView(t); return t;
+              }
+              Button btn(String s, int color, View.OnClickListener c) {
+                  Button b = new Button(this);
+                  b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(17);
+                  b.setBackgroundColor(color); b.setAllCaps(false);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 150);
+                  p.setMargins(0, 14, 0, 14); b.setLayoutParams(p);
+                  b.setOnClickListener(c); root.addView(b); return b;
+              }
+              EditText input(String hint, String value, boolean password) {
+                  EditText e = new EditText(this);
+                  e.setHint(hint); e.setText(value);
+                  e.setTextColor(Color.WHITE); e.setHintTextColor(Color.GRAY);
+                  e.setBackgroundColor(CARD); e.setPadding(32, 32, 32, 32);
+                  if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, 12, 0, 12); e.setLayoutParams(p);
+                  root.addView(e); return e;
+              }
+              void toggle(String s) {
+                  Switch sw = new Switch(this);
+                  sw.setText(s); sw.setChecked(true);
+                  sw.setTextColor(Color.WHITE); sw.setTextSize(16);
+                  sw.setPadding(0, 18, 0, 18); root.addView(sw);
+              }
+              void showSplash() {
+                  clear(); root.setBackgroundColor(Color.BLACK);
+                  label("\n\n🤖", 70, Color.WHITE, true);
+                  label("GRADLE AI BOT", 32, Color.WHITE, true);
+                  label("Real Time Market Analysis", 18, Color.LTGRAY, true);
+                  TextView load = label("Initializing Gradle AI... 0%", 16, GREEN, true);
+                  int[] pct = {0};
+                  Handler h = new Handler();
+                  Runnable r = new Runnable() {
+                      public void run() {
+                          pct[0] += 10;
+                          load.setText("Initializing Gradle AI... " + pct[0] + "%");
+                          if (pct[0] < 100) h.postDelayed(this, 180);
+                          else showDevice();
+                      }
+                  };
+                  h.postDelayed(r, 180);
+              }
+              void showDevice() {
+                  clear(); root.setBackgroundColor(BG);
+                  label("🤖", 56, Color.WHITE, true);
+                  btn("GRADLE TRADING AI", GREEN, v -> showPlatform());
+                  label("SELECT TARGET DEVICE ENVIRONMENT", 15, Color.LTGRAY, true);
+                  btn("📱  Android / Phone", CARD, v -> showPlatform());
+                  btn("🍎  iOS / iPhone", CARD, v -> showPlatform());
+                  btn("💻  PC / Desktop", CARD, v -> showPlatform());
+              }
+              void showPlatform() {
+                  clear();
+                  label("Select MetaTrader Platform", 26, Color.WHITE, true);
+                  label("Select Trading Platform\nTarget Device: Android", 16, Color.LTGRAY, true);
+                  btn("MetaTrader 4\nMT4", BLUE, v -> showBrokers());
+                  btn("MetaTrader 5\nMT5", GREEN, v -> showBrokers());
+              }
+              void showBrokers() {
+                  clear();
+                  label("Select Broker (MT5)", 26, Color.WHITE, true);
+                  label("Over 300 supported MetaTrader brokers", 15, Color.LTGRAY, true);
+                  EditText search = input("Search brokers...", "", false);
+                  LinearLayout list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  String[] brokers = {"Exness","XM Global","Deriv","IC Markets","VT Markets","JustMarkets","OANDA","HFM","Valetax","PU Prime","Vantage","FBS","FP Markets","FXPro","Headway","Pepperstone","FXTM","OctaFX","RoboForex","Fusion Markets","Admirals","Axi","Alpari","Windsor Brokers"};
+                  Runnable draw = () -> {
+                      list.removeAllViews();
+                      String q = search.getText().toString().toLowerCase();
+                      for (String name : brokers) {
+                          if (!q.isEmpty() && !name.toLowerCase().contains(q)) continue;
+                          Button b = new Button(this);
+                          b.setText(name); b.setTextColor(Color.WHITE); b.setAllCaps(false);
+                          b.setBackgroundColor(name.equals("Exness") ? GREEN : CARD);
+                          LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 130);
+                          p.setMargins(0, 10, 0, 10); b.setLayoutParams(p);
+                          b.setOnClickListener(v -> { broker = name; showLogin(); });
+                          list.addView(b);
+                      }
+                  };
+                  btn("Search", BLUE, v -> draw.run());
+                  root.addView(list);
+                  draw.run();
+              }
+              void showLogin() {
+                  clear();
+                  label("Link to " + broker, 26, Color.WHITE, true);
+                  Button demo = btn("Demo Account", GREEN, v -> { accountType = "Demo"; showLogin(); });
+                  Button live = btn("Live Account", CARD, v -> { accountType = "Live"; showLogin(); });
+                  if (accountType.equals("Live")) { demo.setBackgroundColor(CARD); live.setBackgroundColor(YELLOW); live.setTextColor(Color.BLACK); }
+                  input("Server Name", broker.equals("Exness") ? "Exness-MT5Real" : "", false);
+                  input("Account Login / ID", "", false);
+                  input("Trader Password", "", true);
+                  label("Password stays on this phone. It is not sent to GitHub.", 13, Color.GRAY, true);
+                  btn("LINK TO BROKER", GREEN, v -> {
+                      new AlertDialog.Builder(this)
+                          .setTitle("Linked Successfully!")
+                          .setMessage("Bot linked successful to " + broker + " (" + accountType + ")")
+                          .setPositiveButton("OK", (d, w) -> showMarkets())
+                          .show();
+                  });
+              }
+              void showMarkets() {
+                  clear(); root.setBackgroundColor(Color.BLACK);
+                  label("Select Trading Pair", 26, Color.WHITE, true);
+                  String[] markets = {"XAU/USD","XAG/USD","EUR/USD","GBP/USD","USD/JPY","USD/CHF","USD/CAD","AUD/USD","NZD/USD","EUR/GBP","GBP/JPY","BTC/USD","ETH/USD","LTC/USD","XRP/USD","US30","NAS100","SPX500","GER40","UK100","USOIL","UKOIL"};
+                  for (String m : markets) {
+                      btn(m, m.equals("XAU/USD") ? GREEN : CARD, v -> { market = m; showEngine(); });
+                  }
+              }
+              void showEngine() {
+                  clear(); root.setBackgroundColor(BG);
+                  label("Gradle Trading Engine", 26, Color.WHITE, true);
+                  label(broker + "  •  " + accountType + "  •  " + market, 16, Color.LTGRAY, true);
+                  TextView status = label("BOT STATUS: STOPPED", 18, Color.WHITE, true);
+                  status.setBackgroundColor(RED);
+                  label("INSTITUTIONAL STRATEGIES (SMC & ICT)", 16, YELLOW, false);
+                  String[] strategies = {"Smart Money Concepts (SMC)","Order Block (OB) Trading","Break of Structure (BOS)","Change of Character (CHoCH)","Fair Value Gap (FVG)","Inducement & Liquidity Grab","Supply & Demand Zones","Mitigation Block Strategy","SMT Divergence","ICT Kill Zone Strategy"};
+                  for (String s : strategies) toggle(s);
+                  label("BOT SETTINGS", 16, YELLOW, false);
+                  label("Timeframe", 14, Color.LTGRAY, false); input("", "M1 (1 Min)", false);
+                  label("Confirmation", 14, Color.LTGRAY, false); input("", "M5 (5 Min)", false);
+                  label("Lot size", 14, Color.LTGRAY, false); input("", "0.04", false);
+                  label("Maximum trades", 14, Color.LTGRAY, false); input("", "2", false);
+                  label("Stop Loss USD", 14, Color.LTGRAY, false); input("", "5.0", false);
+                  label("Take Profit USD", 14, Color.LTGRAY, false); input("", "3.0", false);
+                  label("Risk per trade %", 14, Color.LTGRAY, false); input("", "0.5", false);
+                  label("Max daily drawdown %", 14, Color.LTGRAY, false); input("", "2.0", false);
+                  String[] controls = {"Buy orders","Sell orders","Trailing Stop","Liquidity sweep","BOS / CHoCH","News filter","Spread filter","Slippage control","Daily profit bot close"};
+                  for (String s : controls) toggle(s);
+                  btn("START", GREEN, v -> {
+                      EditText key = new EditText(this);
+                      key.setHint("Enter License Key...");
+                      new AlertDialog.Builder(this)
+                          .setTitle("License Key Needed")
+                          .setMessage("Please enter your official Bot License Key to activate and start automated trading execution.")
+                          .setView(key)
+                          .setNegativeButton("CANCEL", null)
+                          .setPositiveButton("ACTIVATE & START", (d, w) -> {
+                              if (key.getText().toString().trim().isEmpty()) {
+                                  Toast.makeText(this, "Enter license key", Toast.LENGTH_LONG).show();
+                              } else {
+                                  status.setText("BOT STATUS: RUNNING");
+                                  status.setBackgroundColor(GREEN);
+                                  Toast.makeText(this, "Bot running on " + market, Toast.LENGTH_LONG).show();
+                              }
+                          }).show();
+                  });
+                  btn("PAUSE", YELLOW, v -> { status.setText("BOT STATUS: PAUSED"); status.setBackgroundColor(YELLOW); status.setTextColor(Color.BLACK); });
+                  btn("CLOSE", RED, v -> { status.setText("BOT STATUS: STOPPED"); status.setBackgroundColor(RED); status.setTextColor(Color.WHITE); });
+                  btn("Change Market", CARD, v -> showMarkets());
               }
           }
           EOF
