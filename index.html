@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jahseh Bot</title>
+<style>
+body{margin:0;font-family:Arial;background:#050510;color:#fff;padding:16px}
+h1{color:#00e5ff}.c{background:#12122a;border:1px solid #00e5ff55;border-radius:16px;padding:16px;margin:12px 0}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:#00e5ff;font-weight:bold;font-size:17px}
+.buy{color:#00e676}.sell{color:#ff5252}.wait{color:#ffd740}
+</style></head><body>
+<h1>🤖 JAHSEH BOT</h1>
+<p>Signals only. Test on demo first.</p>
+<button id="btn" onclick="toggle()">▶ START BOT</button>
+<p id="st">Status: Stopped</p>
+<div id="out"><div class="c">Press START BOT</div></div>
+<script>
+let run=false,timer;
+const pairs=[["BTC/USD","BTCUSDT"],["ETH/USD","ETHUSDT"],["SOL/USD","SOLUSDT"],["XRP/USD","XRPUSDT"]];
+const e=id=>document.getElementById(id);
+function ema(a,p){let k=2/(p+1),v=a[0];for(let x of a)v=x*k+v*(1-k);return v}
+function rsi(a){let g=0,d=0;for(let i=a.length-14;i<a.length;i++){let x=a[i]-a[i-1];x>0?g+=x:d-=x}return d?100-100/(1+g/d):100}
+async function scan(){
+let html="";
+for(let [name,sym] of pairs){
+try{
+let j=await(await fetch("https://api.binance.com/api/v3/klines?symbol="+sym+"&interval=1m&limit=100")).json();
+let c=j.map(k
