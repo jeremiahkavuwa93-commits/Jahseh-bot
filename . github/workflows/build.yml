@@ -1,0 +1,83 @@
+name: Build Jahseh Bot
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/jahseh/bot
+          cat > settings.gradle <<'EOF'
+          rootProject.name = "JahsehBot"
+          include ":app"
+          EOF
+          cat > build.gradle <<'EOF'
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath "com.android.tools.build:gradle:8.5.2" }
+          }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          apply plugin: "com.android.application"
+          android {
+              namespace "com.jahseh.bot"
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.jahseh.bot"
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="GRADLE AI BOT" android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/jahseh/bot/MainActivity.java <<'EOF'
+          package com.jahseh.bot;
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.TextView;
+          public class MainActivity extends Activity {
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  TextView t = new TextView(this);
+                  t.setText("GRADLE AI BOT\n\nReal Time Market Analysis\n\nBuilder working");
+                  t.setTextColor(Color.WHITE);
+                  t.setTextSize(24);
+                  t.setGravity(Gravity.CENTER);
+                  t.setBackgroundColor(Color.BLACK);
+                  setContentView(t);
+              }
+          }
+          EOF
+      - name: Build APK
+        run: |
+          gradle wrapper --gradle-version 8.7
+          ./gradlew assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jahseh-bot-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
